@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finanças Planeta Reboques</title>
+    <!-- Inclui a fonte Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Inclui o Tailwind CSS para estilização -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inclui a biblioteca Chart.js para gráficos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Estilo personalizado para os gráficos */
+        canvas {
+            max-width: 100%;
+            height: auto;
+        }
+
+        /* Classes utilitárias do Tailwind para animação de transição */
+        .transition-colors {
+            transition-property: background-color, border-color, color, fill, stroke;
+            transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+            transition-duration: 150ms;
+        }
+
+        .transform {
+            transform: scale(1);
+        }
+
+        .hover\:scale-105:hover {
+            transform: scale(1.05);
+        }
+
+        /* Estilo para a barra de notificação */
+        #notification-bar {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            padding: 1rem 1.5rem;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            z-index: 100;
+            display: none;
+        }
+        #notification-bar.success {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+        #notification-bar.error {
+            background-color: #fee2e2;
+            color: #991b1b;
+        }
+
+        .budget-progress {
+            width: 100%;
+            background-color: #e5e7eb;
+            border-radius: 9999px;
+            overflow: hidden;
+        }
+        .budget-bar {
+            height: 1rem;
+            background-color: #4ade80;
+            transition: width 0.3s ease-in-out;
+        }
+
+        /* Estilo para o menu de opções */
+        .options-menu {
+            position: absolute;
+            top: 100%;
+            right: 0;
+            z-index: 10;
+            background-color: white;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 0.5rem 0;
+            min-width: 10rem;
+        }
+        .options-menu button {
+            width: 100%;
+            text-align: left;
+            padding: 0.5rem 1rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+    <!-- Barra de Notificação -->
+    <div id="notification-bar" class="hidden"></div>
+
+    <!-- Modal de Confirmação customizada (substitui alert/confirm) -->
+    <div id="confirm-modal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center p-4 z-[1000]">
+        <div class="bg-white rounded-3xl p-6 shadow-2xl max-w-sm w-full text-center">
+            <h3 class="text-lg font-bold mb-4">Confirmação</h3>
+            <p id="confirm-message" class="text-gray-700 mb-6">Tem certeza que deseja excluir esta transação?</p>
+            <div class="flex justify-center space-x-4">
+                <button id="confirm-cancel" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300">Cancelar</button>
+                <button id="confirm-ok" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">Confirmar</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Carregando e Conteúdo Principal -->
+    <div id="loading-spinner" class="fixed inset-0 bg-gray-100 flex items-center justify-center z-50">
+        <div class="text-xl font-semibold text-gray-600">Carregando...</div>
+    </div>
+    
+    <!-- Navegação e Conteúdo Principal -->
+    <div id="main-content" class="hidden">
+        <!-- Navegação -->
+        <div class="bg-white shadow-lg p-4 flex flex-col md:flex-row justify-between items-center fixed top-0 left-0 right-0 z-50">
+            <h1 class="text-2xl font-bold text-blue-600 mb-4 md:mb-0">Finanças Planeta Reboques</h1>
+            <div class="flex flex-wrap justify-center md:space-x-4 space-x-2">
+                <button id="nav-dashboard" class="px-4 py-2 rounded-lg text-gray-700 hover:bg-blue-50 transition-colors text-sm md:text-base">Dashboard</button>
+                <button id="nav-history" class="px-4 py-2 rounded-lg text-gray-700 hover:bg-blue-50 transition-colors text-sm md:text-base">Histórico</button>
+                <button id="nav-add-transaction" class="px-4 py-2 rounded-lg bg-green-500 text-white hover:bg-green-600 transition-colors text-sm md:text-base">Add Transação</button>
+                
+                <button id="nav-budgets" class="px-4 py-2 rounded-lg text-gray-700 hover:bg-blue-50 transition-colors text-sm md:text-base">Orçamentos</button>
+                <button id="nav-analytics" class="px-4 py-2 rounded-lg text-gray-700 hover:bg-blue-50 transition-colors text-sm md:text-base">Análise</button>
+            </div>
+        </div>
+
+        <div class="pt-24 p-4 md:p-8 bg-gray-100 min-h-screen">
+            <!-- Dashboard -->
+            <div id="dashboard-page" class="page">
+                <h1 class="text-4xl font-extrabold text-blue-800 mb-8">Painel de Fluxo de Caixa</h1>
+                
+                <div class="bg-white p-8 rounded-3xl shadow-xl mb-8">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+                        <h2 class="text-3xl font-bold text-gray-800 mb-4 md:mb-0">Resumo do Mês</h2>
+                        <div class="flex flex-col md:flex-row items-start md:items-center space-y-2 md:space-y-0 md:space-x-4">
+                            <label for="dashboard-period-selector" class="text-gray-700 font-semibold self-center">Ver por Período:</label>
+                            <select id="dashboard-period-selector" class="p-3 border border-gray-300 rounded-xl">
+                                <option value="day">Dia</option>
+                                <option value="week">Semana</option>
+                                <option value="month" selected>Mês</option>
+                                <option value="year">Ano</option>
+                            </select>
+                            <input id="dashboard-date-selector" type="date" class="p-3 border border-gray-300 rounded-xl" />
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 text-center">
+                        <div class="p-6 bg-green-50 rounded-2xl shadow-md">
+                            <p class="text-sm font-semibold text-green-700">Entradas</p>
+                            <p id="total-revenue" class="text-2xl font-bold text-green-700">R$ 0,00</p>
+                        </div>
+                        <div class="p-6 bg-red-50 rounded-2xl shadow-md">
+                            <p class="text-sm font-semibold text-red-700">Saídas</p>
+                            <p id="total-expenses" class="text-2xl font-bold text-red-700">R$ 0,00</p>
+                        </div>
+                        <div class="p-6 bg-blue-50 rounded-2xl shadow-md">
+                            <p class="text-sm font-semibold text-blue-700">Saldo Atual</p>
+                            <p id="current-balance" class="text-2xl font-bold text-blue-700">R$ 0,00</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <div class="bg-white p-6 rounded-3xl shadow-xl">
+                        <h3 class="text-xl font-bold text-gray-700 mb-4">Despesas por Categoria</h3>
+                        <div class="relative w-full h-80">
+                            <canvas id="expense-pie-chart" class="w-full h-full"></canvas>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-3xl shadow-xl">
+                        <h3 class="text-xl font-bold text-gray-700 mb-4">Receitas por Categoria</h3>
+                        <div class="relative w-full h-80">
+                            <canvas id="revenue-pie-chart" class="w-full h-full"></canvas>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-3xl shadow-xl">
+                        <h3 class="text-xl font-bold text-gray-700 mb-4">Transações Recentes</h3>
+                        <div id="recent-transactions" class="h-80 overflow-y-auto">
+                            <!-- Lista de transações recentes será renderizada aqui -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8">
+                    <div class="bg-white p-6 rounded-3xl shadow-xl">
+                        <h3 class="text-xl font-bold text-gray-700 mb-4">Entradas vs Saídas Mensais</h3>
+                        <div class="relative w-full h-80">
+                            <canvas id="monthly-bar-chart" class="w-full h-full"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-3xl shadow-xl">
+                        <h3 class="text-xl font-bold text-gray-700 mb-4">Receitas por Forma de Pagamento</h3>
+                        <div class="relative w-full h-80">
+                            <canvas id="payment-method-pie-chart" class="w-full h-full"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Histórico -->
+            <div id="history-page" class="page hidden">
+                <h1 class="text-4xl font-extrabold text-blue-800 mb-8">Histórico de Transações</h1>
+                <div class="flex flex-col md:flex-row justify-center space-y-4 md:space-y-0 md:space-x-4 mb-8">
+                    <label for="history-period-selector" class="text-gray-700 font-semibold self-center">Ver por Período:</label>
+                    <select id="history-period-selector" class="p-3 border border-gray-300 rounded-xl">
+                        <option value="day">Dia</option>
+                        <option value="week">Semana</option>
+                        <option value="month" selected>Mês</option>
+                        <option value="year">Ano</option>
+                    </select>
+                    <input id="history-date-selector" type="date" class="p-3 border border-gray-300 rounded-xl" />
+                    <label for="history-category-selector" class="text-gray-700 font-semibold self-center">Ver por Categoria:</label>
+                    <select id="history-category-selector" class="p-3 border border-gray-300 rounded-xl"></select>
+                </div>
+                <div class="mb-8">
+                    <label for="search-input" class="text-gray-700 font-semibold self-center sr-only">Pesquisar Transação:</label>
+                    <input id="search-input" type="text" placeholder="Pesquisar por descrição..." class="w-full p-3 border border-gray-300 rounded-xl focus:ring-blue-500 focus:border-blue-500" />
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="space-y-4">
+                        <h2 class="text-2xl font-bold text-green-700 mb-4">Receitas</h2>
+                        <div id="revenue-list" class="bg-white rounded-3xl shadow-xl p-8"></div>
+                    </div>
+                    <div class="space-y-4">
+                        <h2 class="text-2xl font-bold text-red-700 mb-4">Despesas</h2>
+                        <div id="expense-list" class="bg-white rounded-3xl shadow-xl p-8"></div>
+                    </div>
+                </div>
+            </div>
+
+            
+            <!-- Orçamentos -->
+            <div id="budgets-page" class="page hidden">
+                <h1 class="text-4xl font-extrabold text-blue-800 mb-8">Gestão de Orçamentos</h1>
+                <div class="bg-white rounded-3xl shadow-xl p-8">
+                    <p class="text-gray-600 mb-6">Defina um orçamento mensal para cada categoria de despesa. A barra de progresso mostra o quanto já gastou.</p>
+                    <div id="budgets-list" class="space-y-6">
+                        <!-- A lista de orçamentos será renderizada aqui -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Análise Inteligente -->
+            <div id="analytics-page" class="page hidden">
+                <h1 class="text-4xl font-extrabold text-blue-800 mb-8">Análise Inteligente</h1>
+                <div class="bg-white rounded-3xl p-8 shadow-xl text-center">
+                    <p class="text-gray-600 mb-6">
+                        Clique no botão abaixo para gerar uma análise detalhada das suas finanças com a ajuda da IA do Gemini.
+                    </p>
+                    <button id="generate-analysis" class="px-8 py-4 bg-blue-600 text-white font-bold text-lg rounded-full shadow-lg hover:bg-blue-700 transition-colors transform hover:scale-105">
+                        Gerar Análise
+                    </button>
+                    <div id="analysis-report" class="mt-8 hidden p-6 bg-gray-100 border border-gray-200 rounded-lg text-left whitespace-pre-wrap">
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">Relatório de Análise</h2>
+                        <p id="analysis-text" class="text-gray-700 leading-relaxed"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para adicionar transação -->
+    <div id="add-transaction-modal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl p-8 shadow-2xl max-w-lg w-full">
+            <h2 class="text-2xl font-bold mb-6 text-gray-800" id="modal-title">Adicionar Transação</h2>
+            <form id="transaction-form">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="mb-4">
+                        <label class="block text-gray-700 text-sm font-semibold mb-2" for="transaction-type">Tipo</label>
+                        <select id="transaction-type" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                            <option value="Despesa">Despesa</option>
+                            <option value="Receita">Receita</option>
+                        </select>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-gray-700 text-sm font-semibold mb-2" for="transaction-category">Categoria</label>
+                        <select id="transaction-category" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500" required>
+                            <!-- Opções de categoria serão preenchidas por JS -->
+                        </select>
+                    </div>
+                </div>
+                
+                <div id="revenue-fields" class="hidden">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="mb-4">
+                            <label class="block text-gray-700 text-sm font-semibold mb-2" for="transaction-value">Valor de Venda (R$)</label>
+                            <input id="transaction-value" type="text" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500" />
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-gray-700 text-sm font-semibold mb-2" for="transaction-cost">Custo (R$)</label>
+                            <input id="transaction-cost" type="text" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500" />
+                        </div>
+                    </div>
+                </div>
+                <div id="expense-fields">
+                    <div class="mb-4">
+                        <label class="block text-gray-700 text-sm font-semibold mb-2" for="expense-value">Valor (R$)</label>
+                        <input id="expense-value" type="text" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500" />
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="mb-4">
+                        <label class="block text-gray-700 text-sm font-semibold mb-2" for="transaction-description">Descrição</label>
+                        <input id="transaction-description" type="text" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500" />
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-gray-700 text-sm font-semibold mb-2" for="transaction-date">Data</label>
+                        <input id="transaction-date" type="date" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500" required />
+                    </div>
+                </div>
+
+                <div id="payment-method-field" class="hidden">
+                    <div class="mb-4">
+                        <label class="block text-gray-700 text-sm font-semibold mb-2" for="payment-method">Meio de Pagamento</label>
+                        <select id="payment-method" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                            <!-- Opções de método de pagamento serão preenchidas por JS -->
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex justify-end space-x-4 mt-6">
+                    <button id="cancel-transaction" type="button" class="px-6 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                        Salvar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Script principal da aplicação -->
+    <script type="module">
+        // Importa as bibliotecas do Firebase SDK
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, onSnapshot, query, where, getDoc, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+        // Variáveis globais do Canvas
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // Inicializa o Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        let transactions = [];
+        let budgets = {}; 
+        let userId = null;
+        let expensesChart, revenueChart, monthlyChart, paymentMethodChart;
+        let editingTransactionId = null;
+        
+        // Estado do aplicativo
+        let currentPage = 'dashboard';
+        let selectedPeriod = 'month';
+        let selectedDate = new Date().toISOString().substring(0, 10);
+        let selectedCategory = 'all'; 
+        let showModal = false;
+        let confirmAction = null;
+
+        // Categorias e Métodos de Pagamento
+        const expenseCategories = ["Almoço", "Lanche", "Combustível", "Frete Engate/Acessórios", "Acessórios", "Engates", "Divulgação", "Insumos (Limpeza/copa)", "Ferramentas", "Ferragens (Fabricação)", "Desp. Reboques", "Melhoria da loja", "Água/Energia", "Aluguel loja", "Contabilidade", "Impressora", "Taxas e impostos", "Sistema", "Internet", "Repasse Refm. Ponte alta", "Silvane", "Eduardo", "Luiz", "Felipe"];
+        const revenueCategories = ["Vendas de Acessórios", "Engates", "Serviços de reforma", "Outros Serviços", "Alugueis"];
+        const paymentMethods = ["Pix", "Dinheiro", "Cartão de Crédito", "Cartão de Débito"];
+        const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#83a6ed', '#8dd1e1', '#82ca9d', '#a4de6c', '#d0ed57', '#ffc658'];
+
+        // Referências aos elementos do DOM
+        const loadingSpinner = document.getElementById('loading-spinner');
+        const mainContent = document.getElementById('main-content');
+        const dashboardPage = document.getElementById('dashboard-page');
+        const historyPage = document.getElementById('history-page');
+        const budgetsPage = document.getElementById('budgets-page');
+        const analyticsPage = document.getElementById('analytics-page');
+        const modal = document.getElementById('add-transaction-modal');
+        const notificationBar = document.getElementById('notification-bar');
+        const modalTitle = document.getElementById('modal-title');
+        const searchInput = document.getElementById('search-input');
+        const confirmModal = document.getElementById('confirm-modal');
+
+        const navButtons = {
+            dashboard: document.getElementById('nav-dashboard'),
+            history: document.getElementById('nav-history'),
+            addTransaction: document.getElementById('nav-add-transaction'),
+            budgets: document.getElementById('nav-budgets'),
+            analytics: document.getElementById('nav-analytics'),
+        };
+        const transactionForm = {
+            form: document.getElementById('transaction-form'),
+            type: document.getElementById('transaction-type'),
+            category: document.getElementById('transaction-category'),
+            value: document.getElementById('transaction-value'),
+            cost: document.getElementById('transaction-cost'),
+            expenseValue: document.getElementById('expense-value'),
+            description: document.getElementById('transaction-description'),
+            date: document.getElementById('transaction-date'),
+            paymentMethod: document.getElementById('payment-method'),
+            revenueFields: document.getElementById('revenue-fields'),
+            expenseFields: document.getElementById('expense-fields'),
+            paymentMethodField: document.getElementById('payment-method-field'),
+            cancelBtn: document.getElementById('cancel-transaction')
+        };
+        const dashboardPeriodSelector = document.getElementById('dashboard-period-selector');
+        const dashboardDateSelector = document.getElementById('dashboard-date-selector');
+        const historyPeriodSelector = document.getElementById('history-period-selector');
+        const historyDateSelector = document.getElementById('history-date-selector');
+        const historyCategorySelector = document.getElementById('history-category-selector');
+        const analysisButton = document.getElementById('generate-analysis');
+        const analysisReport = document.getElementById('analysis-report');
+        const analysisText = document.getElementById('analysis-text');
+        const budgetsList = document.getElementById('budgets-list');
+        let activeMenuId = null;
+
+        // Funções de UI
+        function showNotification(message, isSuccess) {
+            notificationBar.textContent = message;
+            notificationBar.className = isSuccess ? 'success' : 'error';
+            notificationBar.classList.remove('hidden');
+            setTimeout(() => {
+                notificationBar.classList.add('hidden');
+            }, 3000);
+        }
+
+        function showConfirmModal(message, onConfirm) {
+            document.getElementById('confirm-message').textContent = message;
+            confirmModal.classList.remove('hidden');
+            confirmModal.classList.add('flex');
+            confirmAction = onConfirm;
+        }
+
+        function hideConfirmModal() {
+            confirmModal.classList.add('hidden');
+            confirmModal.classList.remove('flex');
+            confirmAction = null;
+        }
+
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(page => page.classList.add('hidden'));
+            document.getElementById(pageId).classList.remove('hidden');
+            
+            if (pageId === 'dashboard-page') updateDashboard();
+            if (pageId === 'history-page') updateHistory();
+            if (pageId === 'budgets-page') renderBudgetsPage();
+        }
+
+        function showModalWindow(show) {
+            modal.classList.toggle('hidden', !show);
+            modal.classList.toggle('flex', show);
+            if (show) {
+                transactionForm.form.reset();
+                transactionForm.date.value = new Date().toISOString().substring(0, 10);
+                transactionForm.type.dispatchEvent(new Event('change'));
+            }
+        }
+
+        function updateUI() {
+            loadingSpinner.classList.add('hidden');
+            mainContent.classList.remove('hidden');
+            showPage(currentPage + '-page');
+            showModalWindow(showModal);
+        }
+
+        // Funções de Gerenciamento de Dados (Firestore)
+        async function addTransaction(data) {
+            try {
+                const transactionsRef = collection(db, `artifacts/${appId}/users/${userId}/transactions`);
+                await addDoc(transactionsRef, { ...data, createdAt: new Date() });
+                showModal = false;
+                showNotification('Transação salva com sucesso!', true);
+            } catch (error) {
+                console.error("Erro ao adicionar transação: ", error);
+                showNotification('Erro ao salvar a transação.', false);
+            }
+        }
+        
+        async function updateTransaction(id, data) {
+            try {
+                const transactionRef = doc(db, `artifacts/${appId}/users/${userId}/transactions`, id);
+                await updateDoc(transactionRef, data);
+                showModal = false;
+                showNotification('Transação atualizada com sucesso!', true);
+            } catch (error) {
+                console.error("Erro ao atualizar transação: ", error);
+                showNotification('Erro ao atualizar a transação.', false);
+            }
+        }
+        
+        async function deleteTransaction(id) {
+            try {
+                await deleteDoc(doc(db, `artifacts/${appId}/users/${userId}/transactions`, id));
+                showNotification('Transação removida com sucesso!', true);
+            } catch (error) {
+                console.error("Erro ao remover transação: ", error);
+                showNotification('Erro ao remover a transação.', false);
+            }
+        }
+        
+        async function saveBudgets() {
+            try {
+                const budgetsRef = doc(db, `artifacts/${appId}/users/${userId}/budgets`, 'monthly_budgets');
+                await setDoc(budgetsRef, { data: budgets });
+                showNotification('Orçamento atualizado!', true);
+            } catch (error) {
+                console.error("Erro ao salvar orçamentos: ", error);
+                showNotification('Erro ao salvar o orçamento.', false);
+            }
+        }
+
+        // Funções de Cálculos e Gráficos
+        function getFilteredTransactions() {
+            let startDate, endDate;
+            let filterDate = new Date(selectedDate + 'T00:00:00');
+
+            if (selectedPeriod === 'day') {
+                startDate = filterDate;
+                endDate = new Date(filterDate);
+            } else if (selectedPeriod === 'week') {
+                const dayOfWeek = filterDate.getDay();
+                const diff = filterDate.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
+                startDate = new Date(filterDate.setDate(diff));
+                endDate = new Date(startDate);
+                endDate.setDate(startDate.getDate() + 6);
+            } else if (selectedPeriod === 'month') {
+                startDate = new Date(filterDate.getFullYear(), filterDate.getMonth(), 1);
+                endDate = new Date(filterDate.getFullYear(), filterDate.getMonth() + 1, 0);
+            } else if (selectedPeriod === 'year') {
+                startDate = new Date(filterDate.getFullYear(), 0, 1);
+                endDate = new Date(filterDate.getFullYear(), 11, 31);
+            }
+
+            let filteredByTimeframe = transactions.filter(t => {
+                const transactionDate = new Date(t.date + 'T00:00:00');
+                return transactionDate >= startDate && transactionDate <= endDate;
+            });
+            
+            let filteredByCategory = filteredByTimeframe;
+            if (selectedCategory !== 'all') {
+                filteredByCategory = filteredByTimeframe.filter(t => t.category === selectedCategory);
+            }
+
+            const searchTerm = searchInput.value.toLowerCase();
+            if (searchTerm) {
+                filteredByCategory = filteredByCategory.filter(t => t.description.toLowerCase().includes(searchTerm));
+            }
+
+            return filteredByCategory.sort((a, b) => new Date(b.date + 'T00:00:00') - new Date(a.date + 'T00:00:00'));
+        }
+        
+        function getExpensesByCategory() {
+            const expensesByCategory = transactions
+                .filter(t => t.type === 'Despesa')
+                .reduce((acc, t) => {
+                    acc[t.category] = (acc[t.category] || 0) + parseFloat(t.value);
+                    return acc;
+                }, {});
+            return expensesByCategory;
+        }
+
+        function calculateTotals(type) {
+            const filtered = getFilteredTransactions();
+            return filtered
+                .filter(t => t.type === type)
+                .reduce((sum, t) => sum + parseFloat(t.value), 0);
+        }
+
+        function calculateProfit() {
+            const filtered = getFilteredTransactions();
+            const totalRevenue = filtered.filter(t => t.type === 'Receita').reduce((sum, t) => sum + parseFloat(t.value), 0);
+            const totalCost = filtered.filter(t => t.type === 'Receita').reduce((sum, t) => sum + parseFloat(t.cost || 0), 0);
+            const totalExpenses = filtered.filter(t => t.type === 'Despesa').reduce((sum, t) => sum + parseFloat(t.value), 0);
+            return (totalRevenue - totalCost) - totalExpenses;
+        }
+
+        function getChartData(type) {
+            const filtered = getFilteredTransactions();
+            const categories = filtered
+                .filter(t => t.type === type)
+                .reduce((acc, t) => {
+                    const value = type === 'Receita' ? (parseFloat(t.value) - parseFloat(t.cost || 0)) : parseFloat(t.value);
+                    acc[t.category] = (acc[t.category] || 0) + value;
+                    return acc;
+                }, {});
+            
+            return Object.keys(categories).map(category => ({
+                name: category,
+                value: categories[category],
+            }));
+        }
+
+        function getPaymentMethodChartData() {
+            const filtered = getFilteredTransactions();
+            const paymentMethodsData = filtered
+                .filter(t => t.type === 'Receita')
+                .reduce((acc, t) => {
+                    acc[t.paymentMethod] = (acc[t.paymentMethod] || 0) + parseFloat(t.value);
+                    return acc;
+                }, {});
+
+            return Object.keys(paymentMethodsData).map(method => ({
+                name: method,
+                value: paymentMethodsData[method],
+            }));
+        }
+        
+        function getMonthlyChartData() {
+            const data = transactions.reduce((acc, t) => {
+                const date = new Date(t.date);
+                const month = date.toLocaleString('default', { month: 'short', year: 'numeric' });
+                if (!acc[month]) {
+                    acc[month] = { Receita: 0, Despesa: 0 };
+                }
+                if (t.type === 'Receita') {
+                    acc[month].Receita += parseFloat(t.value) - parseFloat(t.cost || 0);
+                } else {
+                    acc[month].Despesa += parseFloat(t.value);
+                }
+                return acc;
+            }, {});
+            return Object.entries(data).map(([month, values]) => ({
+                month,
+                Receita: values.Receita,
+                Despesa: values.Despesa
+            })).sort((a,b) => new Date(a.month) - new Date(b.month));
+        }
+
+        function createChart(ctx, type, data, options = {}) {
+            return new Chart(ctx, { type, data, options });
+        }
+
+        function updateCharts() {
+            const expenseData = getChartData('Despesa');
+            const revenueData = getChartData('Receita');
+            const monthlyData = getMonthlyChartData();
+            const paymentMethodData = getPaymentMethodChartData();
+            
+            if (expensesChart) expensesChart.destroy();
+            const expenseCtx = document.getElementById('expense-pie-chart').getContext('2d');
+            expensesChart = new Chart(expenseCtx, {
+                type: 'pie',
+                data: {
+                    labels: expenseData.map(d => d.name),
+                    datasets: [{
+                        data: expenseData.map(d => d.value),
+                        backgroundColor: COLORS
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            align: 'start'
+                        }
+                    }
+                }
+            });
+            
+            if (revenueChart) revenueChart.destroy();
+            const revenueCtx = document.getElementById('revenue-pie-chart').getContext('2d');
+            revenueChart = new Chart(revenueCtx, {
+                type: 'pie',
+                data: {
+                    labels: revenueData.map(d => d.name),
+                    datasets: [{
+                        data: revenueData.map(d => d.value),
+                        backgroundColor: COLORS
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            align: 'start'
+                        }
+                    }
+                }
+            });
+            
+            if (monthlyChart) monthlyChart.destroy();
+            const monthlyCtx = document.getElementById('monthly-bar-chart').getContext('2d');
+            monthlyChart = new Chart(monthlyCtx, {
+                type: 'bar',
+                data: {
+                    labels: monthlyData.map(d => d.month),
+                    datasets: [
+                        {
+                            label: 'Receita',
+                            data: monthlyData.map(d => d.Receita),
+                            backgroundColor: '#4ade80'
+                        },
+                        {
+                            label: 'Despesa',
+                            data: monthlyData.map(d => d.Despesa),
+                            backgroundColor: '#ef4444'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            align: 'start'
+                        }
+                    }
+                }
+            });
+
+            if (paymentMethodChart) paymentMethodChart.destroy();
+            const paymentMethodCtx = document.getElementById('payment-method-pie-chart').getContext('2d');
+            paymentMethodChart = new Chart(paymentMethodCtx, {
+                type: 'pie',
+                data: {
+                    labels: paymentMethodData.map(d => d.name),
+                    datasets: [{
+                        data: paymentMethodData.map(d => d.value),
+                        backgroundColor: COLORS
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            align: 'start'
+                        }
+                    }
+                }
+            });
+        }
+        function renderRecentTransactions() {
+            const recentList = document.getElementById('recent-transactions');
+            if (!recentList) return;
+            recentList.innerHTML = '';
+            
+            const sortedTransactions = [...transactions].sort((a,b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime());
+            const recentFive = sortedTransactions.slice(0, 5);
+            
+            if (recentFive.length === 0) {
+                recentList.innerHTML = `<p class="text-gray-500 text-center py-8">Nenhuma transação recente encontrada.</p>`;
+                return;
+            }
+
+            let listHTML = `<ul class="space-y-4">`;
+            recentFive.forEach(t => {
+                const valueClass = t.type === 'Receita' ? 'text-green-600' : 'text-red-600';
+                listHTML += `
+                    <li class="flex justify-between items-center p-4 bg-gray-50 rounded-lg shadow-sm">
+                        <div>
+                            <p class="font-semibold text-gray-800">${t.description}</p>
+                            <p class="text-sm text-gray-500">${t.category} - ${t.date}</p>
+                        </div>
+                        <span class="font-bold ${valueClass}">R$ ${parseFloat(t.value).toFixed(2).replace('.', ',')}</span>
+                    </li>
+                `;
+            });
+            listHTML += `</ul>`;
+            recentList.innerHTML = listHTML;
+        }
+
+        // Funções de Renderização
+        function renderTransactionList(elementId, transactionsToRender) {
+            const element = document.getElementById(elementId);
+            if (!element) return;
+            element.innerHTML = '';
+            if (transactionsToRender.length === 0) {
+                element.innerHTML = `<p class="text-gray-500 text-center py-8">Nenhuma transação encontrada.</p>`;
+                return;
+            }
+
+            let tableHTML = `<table class="w-full text-left">
+                <thead>
+                    <tr class="border-b-2 border-gray-200 text-gray-600 uppercase text-sm">
+                        <th class="py-3 px-4">Descrição</th>
+                        <th class="py-3 px-4">Categoria</th>
+                        <th class="py-3 px-4">Valor</th>
+                        <th class="py-3 px-4">Lucro</th>
+                        <th class="py-3 px-4">Tipo</th>
+                        <th class="py-3 px-4">Meio de Pagamento</th>
+                        <th class="py-3 px-4">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+            
+            transactionsToRender.forEach(t => {
+                const profit = t.type === 'Receita' ? `R$ ${(parseFloat(t.value) - parseFloat(t.cost || 0)).toFixed(2).replace('.', ',')}` : 'N/A';
+                const valueClass = t.type === 'Receita' ? 'text-green-600' : 'text-red-600';
+                tableHTML += `<tr key="${t.id}" class="border-b border-gray-100 last:border-b-0">
+                    <td class="py-3 px-4 text-gray-800">${t.description}</td>
+                    <td class="py-3 px-4 text-gray-600">${t.category}</td>
+                    <td class="py-3 px-4 font-semibold ${valueClass}">
+                        R$ ${parseFloat(t.value).toFixed(2).replace('.', ',')}
+                    </td>
+                    <td class="py-3 px-4">${profit}</td>
+                    <td class="py-3 px-4 text-gray-600">${t.type}</td>
+                    <td class="py-3 px-4 text-gray-600">${t.paymentMethod || 'N/A'}</td>
+                    <td class="py-3 px-4 relative">
+                        <button class="options-btn text-gray-500 hover:text-gray-900 transition-colors" data-id="${t.id}">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" />
+                            </svg>
+                        </button>
+                        <div id="menu-${t.id}" class="options-menu hidden">
+                            <button class="edit-btn px-4 py-2 text-gray-700 hover:bg-gray-100 transition-colors" data-id="${t.id}">Editar</button>
+                            <button class="delete-btn px-4 py-2 text-gray-700 hover:bg-gray-100 transition-colors" data-id="${t.id}">Excluir</button>
+                        </div>
+                    </td>
+                </tr>`;
+            });
+            tableHTML += `</tbody></table>`;
+            element.innerHTML = tableHTML;
+            
+            element.querySelectorAll('.options-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const id = e.target.closest('button').dataset.id;
+                    if (activeMenuId && activeMenuId !== id) {
+                        document.getElementById(`menu-${activeMenuId}`).classList.add('hidden');
+                    }
+                    activeMenuId = id;
+                    document.getElementById(`menu-${id}`).classList.toggle('hidden');
+                });
+            });
+
+            element.querySelectorAll('.edit-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = e.target.dataset.id;
+                    const transaction = transactions.find(t => t.id === id);
+                    if (transaction) {
+                        editingTransactionId = id;
+                        modalTitle.textContent = 'Editar Transação';
+                        populateForm(transaction);
+                        showModalWindow(true);
+                    }
+                });
+            });
+
+            element.querySelectorAll('.delete-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = e.target.dataset.id;
+                    showConfirmModal('Tem certeza que deseja excluir esta transação?', () => deleteTransaction(id));
+                });
+            });
+        }
+        
+        function updateDashboard() {
+            document.getElementById('total-revenue').textContent = `R$ ${calculateTotals('Receita').toFixed(2).replace('.', ',')}`;
+            document.getElementById('total-expenses').textContent = `R$ ${calculateTotals('Despesa').toFixed(2).replace('.', ',')}`;
+            document.getElementById('current-balance').textContent = `R$ ${calculateProfit().toFixed(2).replace('.', ',')}`;
+            updateCharts();
+            renderRecentTransactions();
+        }
+        
+        function updateHistory() {
+            const filtered = getFilteredTransactions();
+            const revenueTransactions = filtered.filter(t => t.type === 'Receita');
+            const expenseTransactions = filtered.filter(t => t.type === 'Despesa');
+            renderTransactionList('revenue-list', revenueTransactions);
+            renderTransactionList('expense-list', expenseTransactions);
+        }
+
+        function renderBudgetsPage() {
+            budgetsList.innerHTML = '';
+            const expensesByCategory = getExpensesByCategory();
+            
+            expenseCategories.forEach(category => {
+                const budgetAmount = budgets[category] || 0;
+                const currentSpend = expensesByCategory[category] || 0;
+                const percentage = budgetAmount > 0 ? Math.min(100, (currentSpend / budgetAmount) * 100) : 0;
+                const progressColor = currentSpend > budgetAmount ? 'bg-red-500' : 'bg-green-500';
+                
+                let budgetMessage = '';
+                if (budgetAmount > 0 && currentSpend >= budgetAmount) {
+                    if (currentSpend > budgetAmount) {
+                        budgetMessage = `<p class="text-sm font-semibold text-red-500 mt-1">Orçamento excedido!</p>`;
+                    } else {
+                        budgetMessage = `<p class="text-sm font-semibold text-green-500 mt-1">Orçamento atingido!</p>`;
+                    }
+                }
+
+                const budgetItemHTML = `
+                    <div class="flex items-center space-x-4">
+                        <div class="flex-1">
+                            <h4 class="font-semibold text-gray-800">${category}</h4>
+                            <p class="text-sm text-gray-600">Gasto: R$ ${currentSpend.toFixed(2).replace('.', ',')} / Orçamento: R$ <span class="budget-value">${budgetAmount.toFixed(2).replace('.', ',')}</span></p>
+                            <div class="budget-progress mt-1">
+                                <div class="budget-bar ${progressColor}" style="width: ${percentage}%;"></div>
+                            </div>
+                            ${budgetMessage}
+                        </div>
+                        <input type="number" step="0.01" min="0" data-category="${category}" value="${budgetAmount}" class="budget-input p-2 border border-gray-300 rounded-lg w-24 text-right" placeholder="0.00" />
+                    </div>
+                `;
+                budgetsList.innerHTML += budgetItemHTML;
+            });
+            
+            budgetsList.querySelectorAll('.budget-input').forEach(input => {
+                input.addEventListener('change', async (e) => {
+                    const category = e.target.dataset.category;
+                    const newBudget = parseFloat(e.target.value) || 0;
+                    budgets[category] = newBudget;
+                    await saveBudgets();
+                });
+            });
+        }
+        
+        function populateForm(transaction) {
+            transactionForm.type.value = transaction.type;
+            transactionForm.description.value = transaction.description;
+            transactionForm.date.value = transaction.date;
+            
+            transactionForm.type.dispatchEvent(new Event('change'));
+
+            transactionForm.category.value = transaction.category;
+            if (transaction.type === 'Receita') {
+                transactionForm.value.value = transaction.value;
+                transactionForm.cost.value = transaction.cost || 0;
+                transactionForm.paymentMethod.value = transaction.paymentMethod;
+            } else {
+                transactionForm.expenseValue.value = transaction.value;
+            }
+        }
+
+        // Funções de Análise
+        async function handleAnalyze() {
+            analysisReport.classList.add('hidden');
+            analysisText.textContent = 'Gerando análise...';
+            analysisReport.classList.remove('hidden');
+
+            const totalRevenue = calculateTotals('Receita');
+            const totalExpenses = calculateTotals('Despesa');
+            const totalProfit = calculateProfit();
+            const expensesByCategory = getExpensesByCategory();
+            const expensesText = Object.entries(expensesByCategory).map(([cat, val]) => `${cat}: R$ ${val.toFixed(2).replace('.', ',')}`).join('\n');
+
+            const systemPrompt = `Você é um assistente de análise financeira para a empresa Planeta Reboques. 
+            Sua tarefa é analisar os dados financeiros brutos fornecidos pelo usuário e fornecer um relatório conciso e útil.
+            O relatório deve incluir:
+            1. Um resumo do desempenho financeiro geral.
+            2. Insights sobre as maiores despesas ou lucros por categoria.
+            3. Sugestões práticas para melhorar a saúde financeira do negócio.
+            Os valores estão em Reais (R$). Mantenha a resposta em português brasileiro.
+            `;
+
+            const userQuery = `
+                Dados Financeiros da Planeta Reboques:
+                - Receita Total: R$ ${totalRevenue.toFixed(2)}
+                - Despesa Total: R$ ${totalExpenses.toFixed(2)}
+                - Saldo (Lucro/Prejuízo): R$ ${totalProfit.toFixed(2)}
+                - Despesas por Categoria:
+                ${expensesText}
+            `;
+
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            try {
+                const payload = {
+                    contents: [{ parts: [{ text: userQuery }] }],
+                    tools: [{ "google_search": {} }],
+                    systemInstruction: { parts: [{ text: systemPrompt }] },
+                };
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                
+                const text = result.candidates?.[0]?.content?.parts?.[0]?.text || "Erro ao gerar análise. Tente novamente.";
+                analysisText.textContent = text;
+            } catch (error) {
+                console.error("Erro ao chamar a API do Gemini: ", error);
+                analysisText.textContent = "Erro ao gerar a análise. Por favor, tente novamente mais tarde.";
+            }
+        }
+
+        // Funções de Inicialização e Event Listeners
+        window.onload = async function() {
+            // Autenticação inicial com Firebase
+            onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    userId = user.uid;
+                    
+                    // Listener para transações
+                    onSnapshot(collection(db, `artifacts/${appId}/users/${userId}/transactions`), (querySnapshot) => {
+                        transactions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                        updateUI();
+                    });
+                    
+                    // Listener para orçamentos
+                    onSnapshot(doc(db, `artifacts/${appId}/users/${userId}/budgets`, 'monthly_budgets'), (docSnapshot) => {
+                        if (docSnapshot.exists()) {
+                            budgets = docSnapshot.data().data;
+                        } else {
+                            budgets = {};
+                        }
+                        updateUI();
+                    });
+                } else {
+                    // Tenta fazer login anônimo
+                    try {
+                        if (initialAuthToken) {
+                            await signInWithCustomToken(auth, initialAuthToken);
+                        } else {
+                            await signInAnonymously(auth);
+                        }
+                    } catch (error) {
+                        console.error("Erro ao autenticar no Firebase:", error);
+                        loadingSpinner.innerHTML = '<div class="text-xl font-semibold text-red-600">Erro de autenticação. Tente recarregar a página.</div>';
+                    }
+                }
+            });
+
+            // Event listeners
+            navButtons.dashboard.addEventListener('click', () => { currentPage = 'dashboard'; updateUI(); });
+            navButtons.history.addEventListener('click', () => { currentPage = 'history'; updateUI(); });
+            navButtons.addTransaction.addEventListener('click', () => { 
+                editingTransactionId = null;
+                modalTitle.textContent = 'Adicionar Transação';
+                showModalWindow(true);
+            });
+            navButtons.budgets.addEventListener('click', () => { currentPage = 'budgets'; updateUI(); });
+            navButtons.analytics.addEventListener('click', () => { currentPage = 'analytics'; updateUI(); });
+            
+            modal.querySelector('#cancel-transaction').addEventListener('click', () => showModalWindow(false));
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    showModalWindow(false);
+                }
+            });
+
+            confirmModal.querySelector('#confirm-ok').addEventListener('click', () => {
+                if (confirmAction) confirmAction();
+                hideConfirmModal();
+            });
+            confirmModal.querySelector('#confirm-cancel').addEventListener('click', hideConfirmModal);
+            
+            transactionForm.type.addEventListener('change', (e) => {
+                const type = e.target.value;
+                const categorySelect = transactionForm.category;
+                categorySelect.innerHTML = '';
+                if (type === 'Despesa') {
+                    expenseCategories.forEach(cat => {
+                        const option = document.createElement('option');
+                        option.value = cat;
+                        option.textContent = cat;
+                        categorySelect.appendChild(option);
+                    });
+                    transactionForm.revenueFields.classList.add('hidden');
+                    transactionForm.expenseFields.classList.remove('hidden');
+                    transactionForm.paymentMethodField.classList.add('hidden');
+                } else {
+                    revenueCategories.forEach(cat => {
+                        const option = document.createElement('option');
+                        option.value = cat;
+                        option.textContent = cat;
+                        categorySelect.appendChild(option);
+                    });
+                    transactionForm.revenueFields.classList.remove('hidden');
+                    transactionForm.expenseFields.classList.add('hidden');
+                    transactionForm.paymentMethodField.classList.remove('hidden');
+                }
+            });
+            
+            const paymentMethodSelect = transactionForm.paymentMethod;
+            paymentMethods.forEach(method => {
+                const option = document.createElement('option');
+                option.value = method;
+                option.textContent = method;
+                paymentMethodSelect.appendChild(option);
+            });
+            
+            transactionForm.form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                
+                const type = transactionForm.type.value;
+                let data = {};
+                
+                if (type === 'Receita') {
+                    const value = parseFloat(transactionForm.value.value.replace(',', '.')) || 0;
+                    const cost = parseFloat(transactionForm.cost.value.replace(',', '.')) || 0;
+
+                    if (isNaN(value) || isNaN(cost)) {
+                        showNotification('Por favor, insira valores numéricos válidos para Receita e Custo.', false);
+                        return;
+                    }
+
+                    data = {
+                        type,
+                        value,
+                        cost,
+                        category: transactionForm.category.value,
+                        description: transactionForm.description.value,
+                        date: transactionForm.date.value,
+                        paymentMethod: transactionForm.paymentMethod.value,
+                    };
+                } else {
+                    const value = parseFloat(transactionForm.expenseValue.value.replace(',', '.')) || 0;
+
+                    if (isNaN(value)) {
+                        showNotification('Por favor, insira um valor numérico válido para a Despesa.', false);
+                        return;
+                    }
+
+                    data = {
+                        type,
+                        value,
+                        category: transactionForm.category.value,
+                        description: transactionForm.description.value,
+                        date: transactionForm.date.value,
+                    };
+                }
+                
+                if (editingTransactionId) {
+                    await updateTransaction(editingTransactionId, data);
+                    editingTransactionId = null;
+                } else {
+                    await addTransaction(data);
+                }
+                
+                transactionForm.form.reset();
+                modalTitle.textContent = 'Adicionar Transação';
+                showModalWindow(false);
+            });
+            
+            dashboardPeriodSelector.value = 'month';
+            dashboardDateSelector.value = new Date().toISOString().substring(0, 10);
+            
+            dashboardPeriodSelector.addEventListener('change', (e) => {
+                selectedPeriod = e.target.value;
+                selectedDate = dashboardDateSelector.value;
+                updateDashboard();
+            });
+
+            dashboardDateSelector.addEventListener('change', (e) => {
+                selectedDate = e.target.value;
+                selectedPeriod = dashboardPeriodSelector.value;
+                updateDashboard();
+            });
+
+            historyPeriodSelector.value = 'month';
+            historyDateSelector.value = new Date().toISOString().substring(0, 10);
+
+            historyPeriodSelector.addEventListener('change', (e) => {
+                selectedPeriod = e.target.value;
+                selectedDate = historyDateSelector.value;
+                updateHistory();
+            });
+
+            historyDateSelector.addEventListener('change', (e) => {
+                selectedDate = e.target.value;
+                selectedPeriod = historyPeriodSelector.value;
+                updateHistory();
+            });
+            
+            searchInput.addEventListener('input', updateHistory);
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.options-btn') && activeMenuId) {
+                    document.getElementById(`menu-${activeMenuId}`).classList.add('hidden');
+                    activeMenuId = null;
+                }
+            });
+
+            historyCategorySelector.innerHTML = `<option value="all">Todas as categorias</option>`;
+            [...expenseCategories, ...revenueCategories].forEach(cat => {
+                const option = document.createElement('option');
+                option.value = cat;
+                option.textContent = cat;
+                historyCategorySelector.appendChild(option);
+            });
+            historyCategorySelector.addEventListener('change', (e) => {
+                selectedCategory = e.target.value;
+                updateHistory();
+            });
+
+            analysisButton.addEventListener('click', handleAnalyze);
+            
+            transactionForm.type.dispatchEvent(new Event('change'));
+        };
+    </script>
+</body>
+</html>
